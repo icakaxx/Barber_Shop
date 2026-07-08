@@ -3,6 +3,7 @@
 import { Star } from 'lucide-react';
 import { useI18n } from '@/contexts/I18nContext';
 import { useShopBranding } from '@/contexts/ShopBrandingContext';
+import { CONTACT_PHONE } from '@/lib/legal/constants';
 import BarberCards from './BarberCards';
 
 const DEFAULT_HERO_IMAGE = 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?q=80&w=2074&auto=format&fit=crop';
@@ -37,7 +38,7 @@ export default function Hero() {
             {heroDescription}
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start w-full max-w-md sm:max-w-none mx-auto lg:mx-0">
+          <div className="mt-8 flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 justify-center lg:justify-start w-full max-w-md sm:max-w-none mx-auto lg:mx-0">
             <button
               type="button"
               onClick={() => {
@@ -56,6 +57,12 @@ export default function Hero() {
               className="inline-flex items-center justify-center rounded-md bg-transparent border-2 border-white px-6 sm:px-8 py-3.5 min-h-[48px] text-base sm:text-lg font-semibold text-white hover:bg-white/10 transition-all touch-manipulation w-full sm:w-auto"
             >
               {t('hero.viewServices')}
+            </a>
+            <a
+              href={`tel:${CONTACT_PHONE}`}
+              className="inline-flex items-center justify-center rounded-md bg-transparent border-2 border-white px-6 sm:px-8 py-3.5 min-h-[48px] text-base sm:text-lg font-semibold text-white hover:bg-white/10 transition-all touch-manipulation w-full sm:w-auto"
+            >
+              {t('hero.cancelOrChange')}
             </a>
           </div>
 
