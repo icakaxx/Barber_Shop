@@ -1,9 +1,10 @@
 import { Resend } from 'resend'
+import { CONTACT_EMAIL } from '@/lib/legal/constants'
 import { formatAppointmentWindowForEmail, parseAppointmentInstant } from '@/lib/utils/shopHours'
 
 const resendApiKey = process.env.RESEND_API_KEY
 const emailFrom =
-  process.env.EMAIL_FROM || 'MENSWORLD BARBER STUDIO <bookings@elaproyosif.com>'
+  process.env.EMAIL_FROM || `MENSWORLD BARBER STUDIO <${CONTACT_EMAIL}>`
 const emailSignature = 'MENSWORLD BARBER STUDIO / Клуб мъжки свят'
 export const defaultShopPhone = process.env.SHOP_CONTACT_PHONE || '+359877378830'
 const resendClient = resendApiKey ? new Resend(resendApiKey) : null

@@ -1,12 +1,17 @@
 /**
  * Shared SEO defaults (Bulgarian primary for OG/social).
- * Set NEXT_PUBLIC_SITE_URL in production (e.g. https://example.com) for correct canonicals and absolute OG URLs.
+ * Set NEXT_PUBLIC_SITE_URL in production (e.g. https://www.elapriyosif.com) for correct canonicals and absolute OG URLs.
  */
+import { SITE_URL } from '@/lib/legal/constants';
+
 export function getMetadataBase(): URL {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (fromEnv) {
     const normalized = fromEnv.endsWith("/") ? fromEnv : `${fromEnv}/`;
     return new URL(normalized);
+  }
+  if (process.env.VERCEL_ENV === 'production') {
+    return new URL(`${SITE_URL}/`);
   }
   if (process.env.VERCEL_URL) {
     return new URL(`https://${process.env.VERCEL_URL}/`);
