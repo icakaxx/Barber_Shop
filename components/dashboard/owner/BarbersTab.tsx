@@ -12,6 +12,11 @@ import {
   formatAppointmentTimeInShopTz,
   formatShopCalendarDateLabel,
 } from '@/lib/utils/shopHours';
+import {
+  isActiveAppointmentOutsideShopSchedule,
+  type ShopScheduleContext,
+} from '@/lib/utils/appointmentScheduleHighlight';
+import LegacyWorkingHoursBadge from '@/components/shared/LegacyWorkingHoursBadge';
 
 interface Appointment {
   id: string;
@@ -44,6 +49,7 @@ interface BarbersTabProps {
   deletingId: string | null;
   onReloadAppointments: () => void;
   onBarberUpdate: (barberId: string, data: { displayName: string; bio?: string; photoUrl?: string; isActive?: boolean }) => Promise<void>;
+  shopSchedule?: ShopScheduleContext;
 }
 
 export default function BarbersTab({
@@ -60,7 +66,8 @@ export default function BarbersTab({
   onDeleteAppointment,
   deletingId,
   onReloadAppointments,
-  onBarberUpdate
+  onBarberUpdate,
+  shopSchedule,
 }: BarbersTabProps) {
   const { t, locale } = useI18n();
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -338,13 +345,19 @@ export default function BarbersTab({
                 </div>
               ) : (
                 <div className="grid gap-4">
-                  {barberAppointments.map((app) => (
+                  {barberAppointments.map((app) => {
+                    const outsideSchedule = isActiveAppointmentOutsideShopSchedule(app, shopSchedule);
+                    return (
                     <div
                       key={app.id}
-                      className="bg-gray-50 p-5 rounded-xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className={`p-5 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                        outsideSchedule
+                          ? 'bg-yellow-50 border-yellow-300 ring-1 ring-yellow-200/80'
+                          : 'bg-gray-50 border-gray-200'
+                      }`}
                     >
                       <div className="flex items-start gap-4 flex-1">
-                        <div className="bg-white p-3 rounded-lg text-center min-w-[120px]">
+                        <div className={`p-3 rounded-lg text-center min-w-[120px] ${outsideSchedule ? 'bg-yellow-100/80' : 'bg-white'}`}>
                           <p className="text-xs font-bold text-gray-500 uppercase">{t('appointments.time')}</p>
                           <p className="font-bold text-sm">{formatTimeRange(app.startTime, app.endTime)}</p>
                         </div>
@@ -352,6 +365,7 @@ export default function BarbersTab({
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <h3 className="font-bold text-lg">{app.customerName}</h3>
                              {getStatusBadge(app.status as AppointmentStatus)}
+                            {outsideSchedule && <LegacyWorkingHoursBadge />}
                           </div>
                           <div className="text-sm text-gray-600 flex items-start gap-1 mb-1">
                             <Scissors className="w-3 h-3 mt-0.5 flex-shrink-0" />
@@ -385,7 +399,8 @@ export default function BarbersTab({
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -14,7 +14,20 @@ import OwnerNotificationPanel from './OwnerNotificationPanel';
 import LanguageCurrencySwitcher from '@/components/shared/LanguageCurrencySwitcher';
 import { useI18n } from '@/contexts/I18nContext';
 import type { Barber, AppointmentStatus } from '@/lib/types';
-import { formatDateYYYYMMDDInTimeZone, SHOP_BUSINESS_TIMEZONE, formatAppointmentTimeInShopTz, formatShopCalendarDateLabel, addCalendarDays, getShopTodayYMD } from '@/lib/utils/shopHours';
+import {
+  formatDateYYYYMMDDInTimeZone,
+  SHOP_BUSINESS_TIMEZONE,
+  formatAppointmentTimeInShopTz,
+  formatShopCalendarDateLabel,
+  addCalendarDays,
+  getShopTodayYMD,
+  type BlockedDateRange,
+} from '@/lib/utils/shopHours';
+import {
+  isActiveAppointmentOutsideShopSchedule,
+  type ShopScheduleContext,
+} from '@/lib/utils/appointmentScheduleHighlight';
+import LegacyWorkingHoursBadge from '@/components/shared/LegacyWorkingHoursBadge';
 import {
   getTodayDateStr,
   loadOwnerNotifications,
@@ -82,6 +95,7 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
   const pollSessionStartRef = useRef<string>(new Date().toISOString());
   const skipNotificationIdsRef = useRef<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [shopBlockedDates, setShopBlockedDates] = useState<BlockedDateRange[]>([]);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -217,6 +231,24 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
     if (selectedShopId) {
       loadBarbers();
     }
+  }, [selectedShopId]);
+
+  useEffect(() => {
+    if (!selectedShopId) {
+      setShopBlockedDates([]);
+      return;
+    }
+    const loadBlocked = async () => {
+      try {
+        const res = await fetch(`/api/shops/${selectedShopId}/blocked-dates`, { credentials: 'include' });
+        if (!res.ok) return;
+        const rows = (await res.json()) as { startDate: string; endDate: string }[];
+        setShopBlockedDates(rows.map((r) => ({ startDate: r.startDate, endDate: r.endDate })));
+      } catch {
+        // non-fatal
+      }
+    };
+    void loadBlocked();
   }, [selectedShopId]);
 
   useEffect(() => {
@@ -402,7 +434,8 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
     loadBarberAppointments();
   }, [selectedBarberId, barberViewDate, currentTab, barbers]);
 
-  const formatTime = (timeString: string) => formatAppointmentTimeInShopTz(timeString);
+  const formatTimeRange = (startTime: string, endTime: string) =>
+    `${formatAppointmentTimeInShopTz(startTime)} – ${formatAppointmentTimeInShopTz(endTime)}`;
 
   const parseServicesFromNotes = (notes: string | undefined): string[] => {
     if (!notes) return [];
@@ -585,6 +618,16 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
 
   const activeBarbers = barbers.filter(b => b.isActive);
   const selectedShop = shops.find(s => s.id === selectedShopId);
+
+  const shopScheduleContext: ShopScheduleContext | undefined = selectedShop
+    ? {
+        workingHours: selectedShop.workingHours,
+        lunchStart: selectedShop.lunchStart,
+        lunchEnd: selectedShop.lunchEnd,
+        lunchHours: selectedShop.lunchHours,
+        blockedDates: shopBlockedDates,
+      }
+    : undefined;
 
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
@@ -801,20 +844,27 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
               </div>
             ) : (
               <div className="grid gap-4">
-                {appointments.map((app) => (
+                {appointments.map((app) => {
+                  const outsideSchedule = isActiveAppointmentOutsideShopSchedule(app, shopScheduleContext);
+                  return (
                   <div
                     key={app.id}
-                    className="bg-gray-50 p-5 rounded-xl border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className={`p-5 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                      outsideSchedule
+                        ? 'bg-yellow-50 border-yellow-300 ring-1 ring-yellow-200/80'
+                        : 'bg-gray-50 border-gray-200'
+                    }`}
                   >
                     <div className="flex items-start gap-4 flex-1">
-                      <div className="bg-white p-3 rounded-lg text-center min-w-[100px]">
+                      <div className={`p-3 rounded-lg text-center min-w-[120px] ${outsideSchedule ? 'bg-yellow-100/80' : 'bg-white'}`}>
                         <p className="text-xs font-bold text-gray-500 uppercase">{t('appointments.time')}</p>
-                        <p className="font-bold">{formatTime(app.startTime)}</p>
+                        <p className="font-bold text-sm">{formatTimeRange(app.startTime, app.endTime)}</p>
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <h3 className="font-bold text-lg">{app.customerName}</h3>
                            {getStatusBadge(app.status as AppointmentStatus)}
+                          {outsideSchedule && <LegacyWorkingHoursBadge />}
                           <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded font-bold">
                             {app.barberName}
                           </span>
@@ -852,7 +902,8 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -865,6 +916,7 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
             barbers={activeBarbers}
             appointments={appointments}
             barberAppointments={barberAppointments}
+            shopSchedule={shopScheduleContext}
             selectedBarberId={selectedBarberId}
             onBarberSelect={setSelectedBarberId}
             barberViewDate={barberViewDate}

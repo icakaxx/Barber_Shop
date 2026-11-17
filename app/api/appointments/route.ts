@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
     const date = searchParams.get('date')
     const status = searchParams.get('status')
     const createdAfter = searchParams.get('createdAfter')
+    const fromStart = searchParams.get('fromStart')
     const shopIdParam = searchParams.get('shopId')
 
     if (shopIdParam) {
@@ -96,6 +97,13 @@ export async function GET(request: NextRequest) {
       const parsed = new Date(createdAfter)
       if (!Number.isNaN(parsed.getTime())) {
         query = query.gte('created_at', parsed.toISOString())
+      }
+    }
+
+    if (fromStart) {
+      const parsed = new Date(fromStart)
+      if (!Number.isNaN(parsed.getTime())) {
+        query = query.gte('start_time', parsed.toISOString())
       }
     }
 

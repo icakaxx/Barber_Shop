@@ -211,6 +211,7 @@ export const translations = {
       notes: 'Бележки',
       barber: 'Бръснар',
       shop: 'Салон',
+      legacyWorkingHoursBadge: 'Старо работно време',
     },
     // Dashboard
     dashboard: {
@@ -239,6 +240,10 @@ export const translations = {
         signedInAs: 'Влезли като',
         available: 'Свободно',
         taken: 'Заето',
+        outsideCurrentWorkingHours: 'Извън текущото работно време',
+        outsideCurrentWorkingHoursShort: 'изв. часове',
+        outsideCurrentWorkingHoursDesc: 'Резервацията е запазена и остава валидна.',
+        outsideGridSectionTitle: 'Резервации извън клетките на календара',
         allBarbers: 'Всички бръснари',
         mySchedule: 'Моят график',
         monthNames: {
@@ -358,6 +363,8 @@ export const translations = {
         previewFailedHint: 'URL е запазен, но прегледът не се зарежда. Уверете се, че bucket е публичен (миграция 007). Изображението може да се показва на сайта.',
         settingsSaved: 'Настройките са запазени успешно',
         settingsSaveFailed: 'Неуспешно запазване на настройките',
+        hoursChangeConflictWarning:
+          'Имате {count} съществуващи резервации извън новото работно време. Те ще бъдат запазени и няма да бъдат променяни.',
         barberProfile: 'Профил',
         servicesLoading: 'Зареждане на услуги...',
         servicesManagementTitle: 'Управление на услуги',
@@ -787,6 +794,7 @@ export const translations = {
       notes: 'Notes',
       barber: 'Barber',
       shop: 'Shop',
+      legacyWorkingHoursBadge: 'Previous working hours',
     },
     // Dashboard
     dashboard: {
@@ -815,6 +823,10 @@ export const translations = {
         signedInAs: 'Signed in as',
         available: 'Available',
         taken: 'Taken',
+        outsideCurrentWorkingHours: 'Outside current working hours',
+        outsideCurrentWorkingHoursShort: 'ext. hours',
+        outsideCurrentWorkingHoursDesc: 'This booking is kept and remains valid.',
+        outsideGridSectionTitle: 'Bookings outside the calendar grid',
         allBarbers: 'All Barbers',
         mySchedule: 'My Schedule',
         monthNames: {
@@ -934,6 +946,8 @@ export const translations = {
         previewFailedHint: 'URL is saved but preview failed. Ensure the storage bucket is public (run migration 007). The image may still display on the site.',
         settingsSaved: 'Settings saved successfully',
         settingsSaveFailed: 'Failed to save settings',
+        hoursChangeConflictWarning:
+          'You have {count} existing bookings outside the new working hours. They will be kept and will not be changed.',
         barberProfile: 'Profile',
         servicesLoading: 'Loading services...',
         servicesManagementTitle: 'Services Management',

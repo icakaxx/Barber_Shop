@@ -570,3 +570,65 @@ export function overlapsLunch(
   const lunchEndMinutes = lEndH * 60 + lEndM;
   return startMinutes < lunchEndMinutes && endMinutes > lunchStartMinutes;
 }
+
+/** Whether a calendar grid cell overlaps an appointment window. */
+export function calendarSlotOverlapsAppointment(
+  dateStr: string,
+  timeStr: string,
+  slotMinutes: number,
+  aptStart: Date,
+  aptEnd: Date
+): boolean {
+  const slotStart = shopLocalDateTimeToUtc(dateStr, timeStr);
+  const slotEnd = new Date(slotStart.getTime() + slotMinutes * 60000);
+  return slotStart < aptEnd && slotEnd > aptStart;
+}
+
+/** True if at least one booking-grid slot on this date overlaps the appointment. */
+export function appointmentRepresentedOnCalendarGrid(
+  dateStr: string,
+  timeSlots: string[],
+  aptStart: Date,
+  aptEnd: Date,
+  slotMinutes = BOOKING_SLOT_MINUTES
+): boolean {
+  return timeSlots.some((timeStr) =>
+    calendarSlotOverlapsAppointment(dateStr, timeStr, slotMinutes, aptStart, aptEnd)
+  );
+}
+
+/** True when the appointment end is after shop close on that calendar date. */
+export function appointmentEndExceedsShopClose(
+  dateStr: string,
+  aptEnd: Date,
+  workingHours: WorkingHoursMap | undefined
+): boolean {
+  const dayH = getHoursForCalendarDate(workingHours, dateStr);
+  if (!dayH) return false;
+  const closeUtc = shopLocalDateTimeToUtc(dateStr, dayH.close);
+  return aptEnd.getTime() > closeUtc.getTime();
+}
+
+/** True when [start, end) does not fit the shop schedule (hours, lunch, blocked). */
+export function isAppointmentOutsideShopSchedule(
+  workingHours: WorkingHoursMap | undefined,
+  lunchStart: string | undefined,
+  lunchEnd: string | undefined,
+  start: Date,
+  end: Date,
+  blockedRanges?: BlockedDateRange[],
+  lunchHours?: LunchHoursMap
+): boolean {
+  return (
+    validateSlotAgainstShop(
+      workingHours,
+      lunchStart,
+      lunchEnd,
+      start,
+      end,
+      undefined,
+      blockedRanges,
+      lunchHours
+    ).ok === false
+  );
+}

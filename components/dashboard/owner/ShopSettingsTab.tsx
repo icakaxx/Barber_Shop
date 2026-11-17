@@ -5,7 +5,15 @@ import { Save, Loader2, Trash2, Plus } from 'lucide-react';
 import type { BlockedDateRange } from '@/lib/utils/shopHours';
 import { useI18n } from '@/contexts/I18nContext';
 import ImageUploadField from '@/components/shared/ImageUploadField';
-import { DAY_KEYS, type WorkingHoursMap, type LunchHoursMap } from '@/lib/utils/shopHours';
+import {
+  DAY_KEYS,
+  type WorkingHoursMap,
+  type LunchHoursMap,
+  getShopTodayYMD,
+  shopLocalDateTimeToUtc,
+  isAppointmentOutsideShopSchedule,
+  parseAppointmentInstant,
+} from '@/lib/utils/shopHours';
 
 interface Shop {
   id: string;
@@ -97,6 +105,7 @@ export default function ShopSettingsTab({ shopId, shop, onShopUpdate }: ShopSett
   const [vacationSaving, setVacationSaving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [hoursConflictCount, setHoursConflictCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (shop) {
@@ -186,8 +195,39 @@ export default function ShopSettingsTab({ shopId, shop, onShopUpdate }: ShopSett
 
     setSaving(true);
     setMessage(null);
+    setHoursConflictCount(null);
     try {
       const firstLunch = DAY_KEYS.map((d) => formData.lunchHours[d]).find((l) => l);
+
+      let conflictCount: number | null = null;
+      try {
+        const fromIso = shopLocalDateTimeToUtc(getShopTodayYMD(), '00:00').toISOString();
+        const apptRes = await fetch(
+          `/api/appointments?shopId=${encodeURIComponent(shopId)}&status=PENDING,CONFIRMED&fromStart=${encodeURIComponent(fromIso)}`,
+          { credentials: 'include' }
+        );
+        if (apptRes.ok) {
+          const appts = (await apptRes.json()) as { startTime: string; endTime: string }[];
+          conflictCount = appts.filter((apt) =>
+            isAppointmentOutsideShopSchedule(
+              formData.workingHours,
+              firstLunch?.start,
+              firstLunch?.end,
+              parseAppointmentInstant(apt.startTime),
+              parseAppointmentInstant(apt.endTime),
+              blockedDates,
+              formData.lunchHours
+            )
+          ).length;
+        }
+      } catch {
+        conflictCount = null;
+      }
+
+      if (conflictCount !== null && conflictCount > 0) {
+        setHoursConflictCount(conflictCount);
+      }
+
       const response = await fetch(`/api/shops/${shopId}`, {
         method: 'PATCH',
         credentials: 'include',
@@ -211,7 +251,11 @@ export default function ShopSettingsTab({ shopId, shop, onShopUpdate }: ShopSett
       if (response.ok) {
         const updated = await response.json();
         onShopUpdate(updated);
-        setMessage({ type: 'success', text: t('dashboard.owner.settingsSaved') });
+        const successText =
+          conflictCount !== null && conflictCount > 0
+            ? `${t('dashboard.owner.settingsSaved')} ${t('dashboard.owner.hoursChangeConflictWarning').replace('{count}', String(conflictCount))}`
+            : t('dashboard.owner.settingsSaved');
+        setMessage({ type: 'success', text: successText });
       } else {
         const err = await response.json();
         setMessage({ type: 'error', text: err.error || t('dashboard.owner.settingsSaveFailed') });
@@ -481,6 +525,12 @@ export default function ShopSettingsTab({ shopId, shop, onShopUpdate }: ShopSett
           helpText={t('dashboard.owner.heroImageUrlHelp')}
           placeholder="https://images.unsplash.com/photo-..."
         />
+
+        {hoursConflictCount !== null && hoursConflictCount > 0 && (
+          <div className="p-4 rounded-lg bg-yellow-50 text-yellow-900 border border-yellow-200 text-sm">
+            {t('dashboard.owner.hoursChangeConflictWarning').replace('{count}', String(hoursConflictCount))}
+          </div>
+        )}
 
         {message && (
           <div

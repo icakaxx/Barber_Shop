@@ -16,7 +16,13 @@ import {
   formatShopCalendarDateLabel,
   parseAppointmentInstant,
   shopLocalDateTimeToUtc,
+  appointmentRepresentedOnCalendarGrid,
+  appointmentEndExceedsShopClose,
+  formatDateYYYYMMDDInTimeZone,
+  SHOP_BUSINESS_TIMEZONE,
 } from '@/lib/utils/shopHours';
+import { StatusBadge } from '@/lib/utils/statusBadge';
+import type { AppointmentStatus } from '@/lib/types';
 import CreateAppointmentModal from './CreateAppointmentModal';
 import AppointmentDetailsModal from './AppointmentDetailsModal';
 
@@ -254,6 +260,16 @@ export default function ScheduleCalendar({
     [appointments]
   );
 
+  const appointmentsOutsideGrid = useMemo(() => {
+    return appointments.filter((apt) => {
+      const aptStart = parseAppointmentInstant(apt.startTime);
+      const aptEnd = parseAppointmentInstant(apt.endTime);
+      const aptDate = formatDateYYYYMMDDInTimeZone(aptStart, SHOP_BUSINESS_TIMEZONE);
+      if (aptDate !== selectedDate) return false;
+      return !appointmentRepresentedOnCalendarGrid(selectedDate, timeSlots, aptStart, aptEnd);
+    });
+  }, [appointments, selectedDate, timeSlots]);
+
   const getDateFromYMD = (ymd: string) => {
     const [year, month, day] = ymd.split('-').map(Number);
     return new Date(year, month - 1, day);
@@ -459,7 +475,14 @@ export default function ScheduleCalendar({
             const isTaken = slotStatus === 'taken';
             const isClosed = slotStatus === 'closed';
             const appointment = isTaken ? getAppointmentForSlot(timeStr) : null;
-            
+            const extendsBeyondClose =
+              !!appointment &&
+              appointmentEndExceedsShopClose(
+                selectedDate,
+                parseAppointmentInstant(appointment.endTime),
+                workingHours
+              );
+
             return (
               <button
                 key={timeStr}
@@ -489,25 +512,74 @@ export default function ScheduleCalendar({
                 }}
                 disabled={isClosed || (!isTaken && !shopId)}
                 className={`
-                  py-3 px-2 min-h-[44px] rounded-lg text-center text-sm font-medium border-2 transition-all touch-manipulation
+                  py-3 px-2 min-h-[44px] rounded-lg text-center text-sm font-medium border-2 transition-all touch-manipulation relative
                   ${isClosed
                     ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : isTaken 
-                    ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 active:bg-red-100 cursor-pointer' 
+                    : isTaken
+                    ? extendsBeyondClose
+                      ? 'border-yellow-400 bg-yellow-50 text-yellow-900 hover:bg-yellow-100 active:bg-yellow-100 cursor-pointer ring-1 ring-yellow-300'
+                      : 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 active:bg-red-100 cursor-pointer'
                     : 'border-green-300 bg-green-50 text-green-700 hover:bg-green-100 active:bg-green-100 cursor-pointer'
                   }
                 `}
                 title={appointment 
-                  ? `${t('dashboard.barber.taken')}: ${formatAppointmentTimeInShopTz(appointment.startTime)} - ${formatAppointmentTimeInShopTz(appointment.endTime)}` 
+                  ? `${t('dashboard.barber.taken')}: ${formatAppointmentTimeInShopTz(appointment.startTime)} - ${formatAppointmentTimeInShopTz(appointment.endTime)}${extendsBeyondClose ? ` (${t('dashboard.barber.outsideCurrentWorkingHours')})` : ''}` 
                   : isClosed
                     ? t('booking.slotUnavailable')
                     : t('dashboard.barber.available')}
               >
-                {timeStr}
+                <span>{timeStr}</span>
+                {extendsBeyondClose && (
+                  <span className="block text-[9px] font-semibold text-yellow-800 leading-tight mt-0.5">
+                    {t('dashboard.barber.outsideCurrentWorkingHoursShort')}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+        )}
+
+        {appointmentsOutsideGrid.length > 0 && (
+          <div className="mt-4 sm:mt-6 border border-yellow-200 bg-yellow-50/60 rounded-xl p-3 sm:p-4 space-y-3">
+            <p className="text-sm font-bold text-yellow-900">
+              {t('dashboard.barber.outsideGridSectionTitle')}
+            </p>
+            {appointmentsOutsideGrid.map((apt) => (
+              <button
+                key={apt.id}
+                type="button"
+                onClick={() => {
+                  setSelectedAppointment(apt);
+                  setIsDetailsModalOpen(true);
+                }}
+                className="w-full text-left bg-white border border-yellow-300 rounded-lg p-3 sm:p-4 hover:bg-yellow-50 transition-colors touch-manipulation"
+              >
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="font-bold text-sm sm:text-base">
+                    {formatAppointmentTimeInShopTz(apt.startTime)} –{' '}
+                    {formatAppointmentTimeInShopTz(apt.endTime)}
+                  </span>
+                  <StatusBadge status={apt.status as AppointmentStatus} />
+                </div>
+                {apt.customerName && (
+                  <p className="text-sm text-gray-800 font-medium">{apt.customerName}</p>
+                )}
+                {apt.serviceName && (
+                  <p className="text-xs text-gray-600 mt-0.5">{apt.serviceName}</p>
+                )}
+                {selectedBarberId === 'all' && apt.barberName && (
+                  <p className="text-xs text-gray-500 mt-0.5">{apt.barberName}</p>
+                )}
+                <p className="text-xs font-semibold text-yellow-800 mt-2">
+                  {t('dashboard.barber.outsideCurrentWorkingHours')}
+                </p>
+                <p className="text-xs text-yellow-900/80">
+                  {t('dashboard.barber.outsideCurrentWorkingHoursDesc')}
+                </p>
+              </button>
+            ))}
+          </div>
         )}
 
         {/* Legend */}
@@ -523,6 +595,10 @@ export default function ScheduleCalendar({
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded border-2 border-gray-200 bg-gray-100"></div>
             <span className="text-gray-600">{t('booking.slotUnavailable')}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 rounded border-2 border-yellow-400 bg-yellow-50"></div>
+            <span className="text-gray-600">{t('dashboard.barber.outsideCurrentWorkingHours')}</span>
           </div>
         </div>
       </div>
