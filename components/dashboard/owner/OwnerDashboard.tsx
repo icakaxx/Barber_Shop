@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, Calendar, Users, Plus, Edit2, Trash2, Scissors, Settings, LogOut, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { Building2, Calendar, Users, Plus, Edit2, Trash2, Scissors, Settings, LogOut, ChevronLeft, ChevronRight, RefreshCw, Banknote } from 'lucide-react';
 import { createClient } from '@/lib/supabase/browser';
 import { getStatusBadge } from '@/lib/utils/statusBadge';
 import EditAppointmentModal from '@/components/dashboard/barber/EditAppointmentModal';
@@ -10,6 +10,7 @@ import CreateAppointmentModal from '@/components/dashboard/barber/CreateAppointm
 import ServicesManagementTab from './ServicesManagementTab';
 import BarbersTab from './BarbersTab';
 import ShopSettingsTab from './ShopSettingsTab';
+import EarningsTab from './EarningsTab';
 import OwnerNotificationPanel from './OwnerNotificationPanel';
 import LanguageCurrencySwitcher from '@/components/shared/LanguageCurrencySwitcher';
 import { useI18n } from '@/contexts/I18nContext';
@@ -100,7 +101,9 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [currentTab, setCurrentTab] = useState<'appointments' | 'services' | 'barbers' | 'settings'>('appointments');
+  const [currentTab, setCurrentTab] = useState<
+    'appointments' | 'services' | 'barbers' | 'settings' | 'earnings'
+  >('appointments');
   const [selectedBarberId, setSelectedBarberId] = useState<string | null>(null);
   const [barberAppointments, setBarberAppointments] = useState<Appointment[]>([]);
   const [sortBy, setSortBy] = useState<'name' | 'appointments'>('name');
@@ -804,6 +807,18 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
             </button>
             <button
               type="button"
+              onClick={() => setCurrentTab('earnings')}
+              className={`px-3 sm:px-4 py-2.5 min-h-[44px] font-bold text-sm border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap touch-manipulation ${
+                currentTab === 'earnings'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <Banknote className="w-4 h-4" />
+              {t('dashboard.owner.earnings')}
+            </button>
+            <button
+              type="button"
               onClick={() => setCurrentTab('settings')}
               className={`px-3 sm:px-4 py-2.5 min-h-[44px] font-bold text-sm border-b-2 transition-colors flex items-center gap-2 shrink-0 whitespace-nowrap touch-manipulation ${
                 currentTab === 'settings'
@@ -949,6 +964,16 @@ export default function OwnerDashboard({ userEmail }: OwnerDashboardProps) {
 
         {currentTab === 'services' && selectedShopId !== 'all' && selectedShopId && (
           <ServicesManagementTab shopId={selectedShopId} />
+        )}
+
+        {currentTab === 'earnings' && selectedShopId !== 'all' && selectedShopId && (
+          <EarningsTab shopId={selectedShopId} shopName={selectedShop?.name} />
+        )}
+
+        {currentTab === 'earnings' && (selectedShopId === 'all' || !selectedShopId) && (
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 text-center text-gray-500">
+            {t('dashboard.owner.earningsSelectShop')}
+          </div>
         )}
 
         {currentTab === 'settings' && selectedShopId && (
